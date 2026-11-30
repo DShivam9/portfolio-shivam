@@ -3,8 +3,9 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 
-const ROUTE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const ROUTE_EASE = EASE_OUT;
 
 /**
  * Per-navigation arrival for subpages (/resume, 404).

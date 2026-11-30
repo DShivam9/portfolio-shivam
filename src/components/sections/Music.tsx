@@ -6,6 +6,7 @@ import {
   AnimatePresence,
   LayoutGroup,
   motion,
+  useInView,
   useReducedMotion,
 } from "framer-motion";
 import {
@@ -31,10 +32,9 @@ import { PROFILE } from "@/constants/profile";
 import { EditorialText } from "@/components/ui/EditorialText";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { ScrollHeading, ScrollReveal } from "@/components/ui/ScrollReveal";
-import {
-  useMusicPlayer,
-  type TimeListener,
-} from "@/components/sections/music/useMusicPlayer";
+import { EASE_OUT } from "@/lib/motion";
+import { useMusicPlayer } from "@/components/sections/music/useMusicPlayer";
+import { PlaybackProgressBar } from "@/components/sections/music/PlaybackProgressBar";
 import { LyricsPanel } from "@/components/sections/music/LyricsPanel";
 import type { LyricsPayload } from "@/app/api/lyrics/route";
 import type {
@@ -49,97 +49,6 @@ function formatDuration(ms: number) {
   const secs = totalSeconds % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
-
-function formatSeconds(sec: number) {
-  if (!Number.isFinite(sec) || sec <= 0) return "0:00";
-  const mins = Math.floor(sec / 60);
-  const rem = Math.floor(sec % 60);
-  return `${mins}:${rem.toString().padStart(2, "0")}`;
-}
-
-/** Isolated progress bar: updates fill via direct GPU transform ref (0 React re-renders/sec on Music) */
-const PlaybackProgressBar = memo(function PlaybackProgressBar({
-  duration,
-  subscribeTime,
-  onSeek,
-}: {
-  duration: number;
-  subscribeTime: (listener: TimeListener) => () => void;
-  onSeek: (seconds: number) => void;
-}) {
-  const fillRef = useRef<HTMLSpanElement | null>(null);
-  const sliderRef = useRef<HTMLDivElement | null>(null);
-  const timeTextRef = useRef<HTMLSpanElement | null>(null);
-  const lastWholeSecRef = useRef(-1);
-
-  useEffect(() => {
-    return subscribeTime((timeSec, durSec) => {
-      const effectiveDur = durSec > 0 ? durSec : duration;
-      const ratio =
-        effectiveDur > 0 ? Math.min(1, Math.max(0, timeSec / effectiveDur)) : 0;
-      if (fillRef.current) {
-        fillRef.current.style.transform = `scaleX(${ratio})`;
-      }
-      const whole = Math.floor(timeSec);
-      if (whole !== lastWholeSecRef.current) {
-        lastWholeSecRef.current = whole;
-        if (timeTextRef.current) {
-          timeTextRef.current.textContent = formatSeconds(timeSec);
-        }
-        if (sliderRef.current) {
-          sliderRef.current.setAttribute("aria-valuenow", String(whole));
-        }
-      }
-    });
-  }, [duration, subscribeTime]);
-
-  const handlePointer = (clientX: number, el: HTMLElement) => {
-    if (!duration) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    onSeek(ratio * duration);
-  };
-
-  return (
-    <div className="mt-5 flex items-center gap-2.5">
-      <span
-        ref={timeTextRef}
-        className="w-7 shrink-0 font-mono text-[10px] tabular-nums text-white/65"
-      >
-        0:00
-      </span>
-      <div
-        ref={sliderRef}
-        role="slider"
-        tabIndex={0}
-        aria-label="Seek track position"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={0}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          handlePointer(e.clientX, e.currentTarget);
-        }}
-        onPointerMove={(e) => {
-          if (e.buttons !== 1) return;
-          handlePointer(e.clientX, e.currentTarget);
-        }}
-        className="group relative flex h-5 flex-1 cursor-pointer items-center focus-visible:outline-none"
-      >
-        <span className="h-[5px] w-full overflow-hidden rounded-full bg-white/20">
-          <span
-            ref={fillRef}
-            className="block h-full origin-left rounded-full bg-white transition-colors duration-150 will-change-transform group-hover:bg-[#1DB954]"
-            style={{ transform: "scaleX(0)" }}
-          />
-        </span>
-      </div>
-      <span className="w-7 shrink-0 text-right font-mono text-[10px] tabular-nums text-white/65">
-        {formatSeconds(duration)}
-      </span>
-    </div>
-  );
-});
 
 type SortMode = "default" | "az" | "shortest";
 
@@ -169,6 +78,7 @@ const TrackList = memo(function TrackList({
   activeIndex,
   isPlaying,
   reduceMotion,
+  revealed,
   onClearQuery,
   onTogglePlay,
   onPlayTrack,
@@ -181,6 +91,7 @@ const TrackList = memo(function TrackList({
   activeIndex: number;
   isPlaying: boolean;
   reduceMotion: boolean;
+  revealed: boolean;
   onClearQuery: () => void;
   onTogglePlay: () => void;
   onPlayTrack: (index: number) => void;
@@ -267,24 +178,27 @@ const TrackList = memo(function TrackList({
       {items.map(({ track, origIndex }, idx) => {
         const isActive = origIndex === activeIndex;
         const isTrackPlaying = isActive && isPlaying;
-        const staggerDelay = Math.min(idx, 10) * 0.035;
+        const staggerDelay = Math.min(idx, 8) * 0.035;
         return (
           <motion.button
             key={`${track.id}-${origIndex}`}
             layout={reduceMotion ? false : "position"}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: "some" }}
+            animate={
+              revealed || reduceMotion
+                ? { opacity: 1, y: 0 }
+                : { opacity: 0, y: 8 }
+            }
             transition={{
               opacity: {
                 duration: 0.42,
                 delay: staggerDelay,
-                ease: [0.22, 1, 0.36, 1],
+                ease: EASE_OUT,
               },
               y: {
                 duration: 0.42,
                 delay: staggerDelay,
-                ease: [0.22, 1, 0.36, 1],
+                ease: EASE_OUT,
               },
               layout: {
                 type: "spring",
@@ -431,6 +345,9 @@ export function Music() {
   });
 
   const sectionRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const sectionVisible = useInView(sectionRef, { amount: 0.1 });
+  const stageInView = useInView(stageRef, { once: true, amount: 0.2 });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const lyricsCacheRef = useRef(new Map<string, LyricsPayload>());
   const ytHostARef = useRef<HTMLDivElement | null>(null);
@@ -614,7 +531,7 @@ export function Music() {
         </div>
 
         {/* Main 2-Column Stage */}
-        <div className="grid grid-cols-1 lg:grid-cols-12">
+        <div ref={stageRef} className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left: Borderless Moody Blurred Album-Art Now-Playing Widget */}
           <div className="flex items-center justify-center border-b border-border p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
             <ScrollReveal
@@ -736,7 +653,7 @@ export function Music() {
                     type="button"
                     onClick={player.togglePlay}
                     aria-label={player.isPlaying ? "Pause song" : "Play song"}
-                    className={`group relative h-[216px] w-[216px] cursor-pointer rounded-full transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] will-change-transform focus-visible:outline-none [box-shadow:var(--music-disc-shadow)] ${
+                    className={`group relative h-[216px] w-[216px] cursor-pointer rounded-full transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none [box-shadow:var(--music-disc-shadow)] ${
                       player.isPlaying
                         ? "scale-[1.03]"
                         : "scale-100 hover:scale-[1.02]"
@@ -999,7 +916,7 @@ export function Music() {
                                 : { pathLength: 0, opacity: 1 }
                             }
                             animate={
-                              shouldReduceMotion
+                              shouldReduceMotion || !sectionVisible
                                 ? { pathLength: 1, opacity: 1 }
                                 : {
                                     pathLength: [0, 1, 1, 1, 0],
@@ -1007,12 +924,12 @@ export function Music() {
                                   }
                             }
                             transition={
-                              shouldReduceMotion
+                              shouldReduceMotion || !sectionVisible
                                 ? { duration: 0 }
                                 : {
                                     duration: 4.4,
                                     times: [0, 0.18, 0.88, 0.96, 1],
-                                    ease: [0.22, 1, 0.36, 1],
+                                    ease: EASE_OUT,
                                     repeat: Infinity,
                                   }
                             }
@@ -1243,7 +1160,7 @@ export function Music() {
                         : { opacity: 0, scale: 1.03, y: 18 }
                     }
                     transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0 will-change-transform"
+                    className="absolute inset-0"
                   >
                     <LyricsPanel
                       loading={lyricsState.loading}
@@ -1276,7 +1193,7 @@ export function Music() {
                         : { opacity: 0, scale: 0.96, y: -14 }
                     }
                     transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                    className="no-scrollbar absolute inset-0 space-y-0.5 overflow-y-auto overscroll-contain px-3 pb-12 pt-3 will-change-transform sm:px-4"
+                    className="no-scrollbar absolute inset-0 space-y-0.5 overflow-y-auto overscroll-contain px-3 pb-12 pt-3 sm:px-4"
                   >
                     <LayoutGroup id="music-playlist">
                       <TrackList
@@ -1287,6 +1204,7 @@ export function Music() {
                         activeIndex={player.activeIndex}
                         isPlaying={player.isPlaying}
                         reduceMotion={shouldReduceMotion}
+                        revealed={stageInView}
                         onClearQuery={clearFilter}
                         onTogglePlay={player.togglePlay}
                         onPlayTrack={player.playTrackAt}

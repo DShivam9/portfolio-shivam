@@ -291,15 +291,35 @@ html[data-theme-transition="active"]::view-transition-new(root) {
 }
 
 @keyframes ghCellGlow {
-
   0%,
   100% {
-    filter: brightness(0.88);
+    opacity: 0.72;
   }
 
   50% {
-    filter: brightness(1.55);
+    opacity: 1;
   }
+}
+
+@keyframes heartPulse {
+  0%,
+  75%,
+  100% {
+    transform: scale(1);
+  }
+  82% {
+    transform: scale(1.18);
+  }
+  88% {
+    transform: scale(1);
+  }
+  94% {
+    transform: scale(1.12);
+  }
+}
+
+.heart-idle-pulse {
+  animation: heartPulse 4.5s ease-in-out infinite;
 }
 
 .gh-section:not([data-in="true"]) .gh-week,

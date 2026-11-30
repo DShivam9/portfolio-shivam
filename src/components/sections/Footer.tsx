@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
 import { ArrowUp, ArrowUpRight, Check, Copy } from "lucide-react";
 import { PROFILE } from "@/constants/profile";
 import { MailIcon, type MailIconHandle } from "@/components/icons/mail-icon";
@@ -13,26 +13,20 @@ import {
   type FileTextIconHandle,
 } from "@/components/icons/file-text-icon";
 import { EditorialText } from "@/components/ui/EditorialText";
+import { LiveClock } from "@/components/ui/LiveClock";
 import { ScrollHeading, ScrollReveal } from "@/components/ui/ScrollReveal";
-import { CopyToast } from "@/components/sections/hero/HeroInteractive";
+import { Toast } from "@/components/ui/Toast";
+import { useTheme } from "@/hooks/useTheme";
+import { EASE_OUT, EASE_UI } from "@/lib/motion";
 import { editorialNavigate } from "@/utils/editorialNavigate";
 
 const GradientASCII = dynamic(() => import("@/components/ui/GradientASCII"), {
   ssr: false,
 });
 
-const ICON_EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
+const ICON_EASE = EASE_UI;
 const WORDMARK_CHARS = Array.from("Shivam Diwan");
 const ASCII_COLORS = ["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"];
-
-function subscribeTheme(cb: () => void) {
-  window.addEventListener("theme-change", cb);
-  return () => window.removeEventListener("theme-change", cb);
-}
-
-function getIsLightTheme() {
-  return document.documentElement.dataset.theme === "light";
-}
 
 const INDEX_LINKS = [
   { label: "About", href: "#about" },
@@ -43,45 +37,15 @@ const INDEX_LINKS = [
   { label: "Certifications", href: "#certifications" },
 ] as const;
 
-const IST_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: true,
-});
-
-function FooterClock() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    const update = () => {
-      if (!document.hidden) setTime(IST_FORMATTER.format(new Date()));
-    };
-    update();
-    const id = window.setInterval(update, 1_000);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-
-  if (!time) return null;
-  return <span className="tabular-nums">{time} IST</span>;
-}
-
 export function Footer() {
   const [copiedField, setCopiedField] = useState<"email" | "discord" | null>(
     null,
   );
   const [gradientActive, setGradientActive] = useState(false);
-  const isLightTheme = useSyncExternalStore(
-    subscribeTheme,
-    getIsLightTheme,
-    () => false,
-  );
+  const isLightTheme = useTheme() === "light";
   const shouldReduceMotion = useReducedMotion();
+  const footerRef = useRef<HTMLElement>(null);
+  const footerInView = useInView(footerRef, { once: true, amount: 0.25 });
   const mailRef = useRef<MailIconHandle>(null);
   const resumeRef = useRef<FileTextIconHandle>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -107,6 +71,7 @@ export function Footer() {
 
   return (
     <footer
+      ref={footerRef}
       id="contact"
       className="relative w-full scroll-mt-16 overflow-hidden"
     >
@@ -115,7 +80,7 @@ export function Footer() {
         aria-hidden="true"
         initial={false}
         animate={{ opacity: shouldReduceMotion || gradientActive ? 1 : 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.35, ease: EASE_OUT }}
         className="pointer-events-none absolute inset-0"
       >
         <GradientASCII
@@ -339,8 +304,7 @@ export function Footer() {
         {/* Monumental architectural wordmark — per-letter masked baseline rise that triggers GradientASCII */}
         <motion.div
           initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: "some" }}
+          animate={footerInView || shouldReduceMotion ? "visible" : "hidden"}
           aria-hidden="true"
           className="select-none overflow-hidden px-3 pt-4 text-center sm:px-6 sm:pt-6"
         >
@@ -355,16 +319,14 @@ export function Footer() {
                         hidden: {
                           y: "110%",
                           opacity: 0,
-                          filter: "blur(6px)",
                         },
                         visible: {
                           y: "0%",
                           opacity: 1,
-                          filter: "blur(0px)",
                           transition: {
                             duration: 0.64,
-                            delay: 0.1 + idx * 0.034,
-                            ease: [0.22, 1, 0.36, 1],
+                            delay: 0.14 + idx * 0.034,
+                            ease: EASE_OUT,
                           },
                         },
                       }
@@ -400,7 +362,7 @@ export function Footer() {
           </div>
 
           <div className="flex items-center gap-5 font-mono text-xs text-text/90">
-            <FooterClock />
+            <LiveClock hour12 className="tabular-nums" />
             <a
               href="#top"
               onClick={(e) => {
@@ -419,12 +381,12 @@ export function Footer() {
         </div>
       </div>
 
-      <CopyToast
+      <Toast
         open={copiedField === "discord"}
         title="Discord copied"
         detail={`@${PROFILE.socials.discord}`}
       />
-      <CopyToast
+      <Toast
         open={copiedField === "email"}
         title="Email copied"
         detail={PROFILE.email}

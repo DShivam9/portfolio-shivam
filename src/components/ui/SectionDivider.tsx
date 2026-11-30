@@ -2,8 +2,9 @@
 
 import { useId } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 
-const ARCHITECT_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const ARCHITECT_EASE = EASE_OUT;
 
 function Crosshair({
   className,

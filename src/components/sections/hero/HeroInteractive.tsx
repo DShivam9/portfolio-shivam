@@ -1,18 +1,13 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, Check, Copy, Heart } from "lucide-react";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { PROFILE } from "@/constants/profile";
 import { EditorialText } from "@/components/ui/EditorialText";
+import { Toast } from "@/components/ui/Toast";
+import { EASE_OUT, EASE_UI } from "@/lib/motion";
 import { BriefcaseIcon } from "@/components/icons/briefcase-icon";
 import { CodeXmlIcon } from "@/components/icons/code-xml-icon";
 import { UserIcon } from "@/components/icons/user-icon";
@@ -214,36 +209,35 @@ const MOOD_NOTES = [
   },
 ] as const;
 
-const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
-
-// Hoisted formatters avoid allocating a new Intl.DateTimeFormat every second
-const IST_HM = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-const IST_HMS = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
-
 export function IdentityShowcase() {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (shouldReduceMotion || paused) return;
+    let visible = true;
+    const el = rootRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting);
+        },
+        { threshold: 0 },
+      );
+      observer.observe(el);
+    }
+
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || !visible) return;
       setIndex((prev) => (prev + 1) % MOOD_NOTES.length);
     }, 3800);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      observer?.disconnect();
+    };
   }, [shouldReduceMotion, paused]);
 
   const active = MOOD_NOTES[index];
@@ -252,6 +246,7 @@ export function IdentityShowcase() {
 
   return (
     <div
+      ref={rootRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       className="flex h-full min-h-[260px] flex-col items-center justify-center px-6 py-12 text-center sm:min-h-[300px] sm:px-10 md:px-12"
@@ -335,9 +330,9 @@ export function IdentityShowcase() {
               }
               transition={{
                 duration: 0.42,
-                ease: [0.22, 1, 0.36, 1],
+                ease: EASE_OUT,
               }}
-              className="inline-flex items-center justify-center will-change-transform"
+              className="inline-flex items-center justify-center"
             >
               <Image
                 src={active.src}
@@ -392,101 +387,6 @@ export function IdentityShowcase() {
         )}
       </button>
     </div>
-  );
-}
-
-function subscribeClock(intervalMs: number) {
-  return (onStoreChange: () => void) => {
-    const id = window.setInterval(() => {
-      if (!document.hidden) onStoreChange();
-    }, intervalMs);
-    return () => window.clearInterval(id);
-  };
-}
-
-const subscribeClockSec = subscribeClock(1000);
-const subscribeClockMin = subscribeClock(15_000);
-const getClockServerSnapshot = () => "--:-- IST";
-
-export function LiveClock({
-  className = "font-mono text-xs tabular-nums text-text-muted",
-  showSeconds = false,
-}: {
-  className?: string;
-  showSeconds?: boolean;
-}) {
-  const time = useSyncExternalStore(
-    showSeconds ? subscribeClockSec : subscribeClockMin,
-    () => `${(showSeconds ? IST_HMS : IST_HM).format(new Date())} IST`,
-    getClockServerSnapshot,
-  );
-
-  return (
-    <span suppressHydrationWarning className={className}>
-      {time}
-    </span>
-  );
-}
-
-export function CopyToast({
-  open,
-  title,
-  detail,
-  icon = "check",
-}: {
-  open: boolean;
-  title: string;
-  detail: string;
-  icon?: "check" | "heart";
-}) {
-  const shouldReduceMotion = useReducedMotion();
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          role="status"
-          aria-live="polite"
-          initial={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : { opacity: 0, transform: "translateY(8px) scale(0.95)" }
-          }
-          animate={
-            shouldReduceMotion
-              ? { opacity: 1 }
-              : { opacity: 1, transform: "translateY(0px) scale(1)" }
-          }
-          exit={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : { opacity: 0, transform: "translateY(8px) scale(0.95)" }
-          }
-          transition={{ duration: 0.24, ease: EASE_OUT }}
-          className="tactile-dock pointer-events-none fixed bottom-6 right-6 z-[80] origin-bottom-right shadow-[inset_0_1px_0_rgba(255,255,255,0.1),inset_0_-1px_0_rgba(0,0,0,0.2),0_12px_36px_rgba(0,0,0,0.42)]"
-        >
-          <span
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-              icon === "heart" ? "text-[#f43f5e]" : "text-text"
-            }`}
-          >
-            {icon === "heart" ? (
-              <Heart className="h-4 w-4 fill-[#f43f5e]" strokeWidth={2} />
-            ) : (
-              <Check className="h-4 w-4" strokeWidth={2.2} />
-            )}
-          </span>
-          <span className="tactile-key h-8 cursor-default gap-2 px-3 py-0">
-            <span className="text-xs font-medium text-text">{title}</span>
-            <span className="hidden font-mono text-[11px] text-text-muted sm:inline">
-              {detail}
-            </span>
-          </span>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
   );
 }
 
@@ -552,7 +452,7 @@ export function CopyEmailRow({ revealDelay }: { revealDelay?: number }) {
               initial={
                 shouldReduceMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, transform: "scale(0.25)", filter: "blur(4px)" }
+                  : { opacity: 0, transform: "scale(0.85)", filter: "blur(2px)" }
               }
               animate={
                 shouldReduceMotion
@@ -562,7 +462,7 @@ export function CopyEmailRow({ revealDelay }: { revealDelay?: number }) {
               exit={
                 shouldReduceMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, transform: "scale(0.25)", filter: "blur(4px)" }
+                  : { opacity: 0, transform: "scale(0.85)", filter: "blur(2px)" }
               }
               transition={{ type: "spring", duration: 0.3, bounce: 0 }}
               className="flex items-center justify-center"
@@ -609,7 +509,7 @@ export function CopyEmailRow({ revealDelay }: { revealDelay?: number }) {
                   ? { opacity: 0 }
                   : { opacity: 0, transform: "translateY(-4px)", filter: "blur(2px)" }
               }
-              transition={{ duration: 0.18, ease: EASE_OUT }}
+              transition={{ duration: 0.18, ease: EASE_UI }}
               className="block truncate"
             >
               {copied ? "Copied to clipboard" : PROFILE.email}
@@ -624,7 +524,7 @@ export function CopyEmailRow({ revealDelay }: { revealDelay?: number }) {
         />
       </button>
 
-      <CopyToast open={copied} title="Email copied" detail={PROFILE.email} />
+      <Toast open={copied} title="Email copied" detail={PROFILE.email} />
     </>
   );
 }
@@ -685,53 +585,11 @@ export function DiscordSocialCard() {
         )}
       </button>
 
-      <CopyToast
+      <Toast
         open={copied}
         title="Discord copied"
         detail={`@${PROFILE.socials.discord}`}
       />
     </>
-  );
-}
-
-export function HeroReveal({
-  delay,
-  children,
-  className,
-  mask = true,
-}: {
-  delay: number;
-  children: ReactNode;
-  className?: string;
-  mask?: boolean;
-}) {
-  const shouldReduceMotion = useReducedMotion();
-
-  if (shouldReduceMotion) {
-    return <div className={className}>{children}</div>;
-  }
-
-  if (mask) {
-    return (
-      <motion.div
-        initial={{ clipPath: "inset(-2px 100% -2px -8px)", opacity: 0.15 }}
-        animate={{ clipPath: "inset(-2px -8px -2px -8px)", opacity: 1 }}
-        transition={{ duration: 0.62, delay, ease: [0.22, 1, 0.36, 1] }}
-        className={className}
-      >
-        {children}
-      </motion.div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 18, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.56, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={className}
-    >
-      {children}
-    </motion.div>
   );
 }

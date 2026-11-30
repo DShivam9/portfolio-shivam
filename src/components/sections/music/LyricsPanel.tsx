@@ -105,7 +105,7 @@ const UpNextMarquee = memo(function UpNextMarquee({
             ease: ["linear", "linear", "linear", "easeOut", "linear", "easeIn"],
             repeat: Infinity,
           }}
-          className="inline-block pl-0.5 text-xs font-medium text-white/95 will-change-transform"
+          className="inline-block pl-0.5 text-xs font-medium text-white/95"
         >
           {title}
         </motion.span>
@@ -280,7 +280,7 @@ export const LyricsPanel = memo(function LyricsPanel({
                           }
                     }
                     transition={{ duration: 0.56, ease: REEL_EASE }}
-                    className="absolute inset-x-0 mx-auto block w-full cursor-pointer text-center will-change-transform focus-visible:outline-none"
+                    className="absolute inset-x-0 mx-auto block w-full cursor-pointer text-center focus-visible:outline-none"
                   >
                     {item.kind === "break" ? (
                       <div

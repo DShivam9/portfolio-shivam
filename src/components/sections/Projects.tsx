@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import {
   AnimatePresence,
   motion,
+  useInView,
   useReducedMotion,
   type Variants,
 } from "framer-motion";
@@ -17,9 +18,10 @@ import {
 } from "@/constants/projects";
 import { TechLogo } from "@/components/sections/skills/TechIcons";
 import { SectionDivider } from "@/components/ui/SectionDivider";
-import { ScrollHeading, ScrollReveal } from "@/components/ui/ScrollReveal";
+import { ScrollHeading } from "@/components/ui/ScrollReveal";
+import { EASE_DRAWER, EASE_OUT } from "@/lib/motion";
 
-const DRAWER_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
+const DRAWER_EASE = EASE_DRAWER;
 
 function renderHighlight(text: string) {
   return text.split(/(\*\*.*?\*\*)/g).map((part, i) =>
@@ -539,6 +541,8 @@ function ArchivedRow({
 export function Projects() {
   const [openId, setOpenId] = useState<string | null>(FEATURED_PROJECTS[0].id);
   const [showArchived, setShowArchived] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listInView = useInView(listRef, { once: true, amount: 0.2 });
   const shouldReduceMotion = useReducedMotion();
 
   return (
@@ -552,9 +556,22 @@ export function Projects() {
           </ScrollHeading>
         </div>
 
-        <div className="divide-y divide-border">
+        <div ref={listRef} className="divide-y divide-border">
           {FEATURED_PROJECTS.map((project, index) => (
-            <ScrollReveal key={project.id} y={14} delay={0.06 + index * 0.08}>
+            <motion.div
+              key={project.id}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              animate={
+                listInView || shouldReduceMotion
+                  ? { opacity: 1, y: 0 }
+                  : { opacity: 0, y: 14 }
+              }
+              transition={{
+                duration: 0.56,
+                delay: 0.06 + index * 0.08,
+                ease: EASE_OUT,
+              }}
+            >
               <ProjectRow
                 project={project}
                 isOpen={openId === project.id}
@@ -562,7 +579,7 @@ export function Projects() {
                   setOpenId((prev) => (prev === project.id ? null : project.id))
                 }
               />
-            </ScrollReveal>
+            </motion.div>
           ))}
         </div>
 

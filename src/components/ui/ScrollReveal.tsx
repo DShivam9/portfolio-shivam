@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 
-const CHAPTER_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const CHAPTER_EASE = EASE_OUT;
 
 interface ScrollHeadingProps {
   children: ReactNode;

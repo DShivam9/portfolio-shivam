@@ -2,13 +2,13 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { PROFILE } from "@/constants/profile";
 import { EditorialText } from "@/components/ui/EditorialText";
+import { LiveClock } from "@/components/ui/LiveClock";
 import { ScrollHeading, ScrollReveal } from "@/components/ui/ScrollReveal";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import {
   CopyEmailRow,
   DiscordSocialCard,
   IdentityShowcase,
-  LiveClock,
   OverviewRow,
 } from "@/components/sections/hero/HeroInteractive";
 import { Portrait3D } from "@/components/sections/hero/Portrait3D";
@@ -150,6 +150,7 @@ export function Hero() {
             <ScrollReveal
               key={item.label}
               variant="card"
+              amount={0.4}
               delay={0.08 + idx * 0.11}
               className="p-3 sm:p-3.5"
             >
@@ -183,7 +184,7 @@ export function Hero() {
               </a>
             </ScrollReveal>
           ))}
-          <ScrollReveal variant="card" delay={0.41} className="p-3 sm:p-3.5">
+          <ScrollReveal variant="card" amount={0.4} delay={0.41} className="p-3 sm:p-3.5">
             <DiscordSocialCard />
           </ScrollReveal>
         </div>

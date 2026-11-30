@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart } from "lucide-react";
-import { CopyToast } from "@/components/sections/hero/HeroInteractive";
+import { Toast } from "@/components/ui/Toast";
+import { EASE_OUT } from "@/lib/motion";
 
 const STORAGE_KEY = "portfolio-liked";
 const LIKE_EVENT = "portfolio-likes-change";
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 // Precomputed 6-point radial micro-sparks (pure GPU transform + opacity)
 const SPARK_ANGLES = [
@@ -172,31 +172,16 @@ export function HeartLikeButton() {
 
         <motion.span
           key={liked ? "liked" : "idle"}
-          initial={
-            shouldReduceMotion
-              ? false
-              : liked
-                ? { scale: 0.72 }
-                : { scale: 0.92 }
-          }
+          initial={shouldReduceMotion || !liked ? false : { scale: 0.72 }}
           animate={
-            shouldReduceMotion
+            shouldReduceMotion || !liked
               ? { scale: 1 }
-              : liked
-                ? { scale: [0.72, 1.28, 1] }
-                : { scale: [1, 1.18, 1, 1.12, 1] }
+              : { scale: [0.72, 1.28, 1] }
           }
-          transition={
-            liked
-              ? { duration: 0.36, ease: EASE_OUT }
-              : {
-                  duration: 1.1,
-                  repeat: Infinity,
-                  repeatDelay: 3.4,
-                  ease: "easeInOut",
-                }
-          }
-          className="flex items-center justify-center"
+          transition={{ duration: 0.36, ease: EASE_OUT }}
+          className={`flex items-center justify-center ${
+            !liked && !shouldReduceMotion ? "heart-idle-pulse" : ""
+          }`}
         >
           <Heart
             className={`h-3.5 w-3.5 transition-colors duration-200 ${
@@ -234,7 +219,7 @@ export function HeartLikeButton() {
       </span>
     </button>
 
-    <CopyToast
+    <Toast
       open={toastOpen}
       icon="heart"
       title="Thank you for liking!"

@@ -34,10 +34,28 @@ export function SmoothScroll() {
       lenis.raf(time);
       rafId = requestAnimationFrame(raf);
     };
-    rafId = requestAnimationFrame(raf);
+    const startLoop = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(raf);
+      }
+    };
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener("visibilitychange", onVisibility);
       registerLenis(null);
       lenis.destroy();
     };

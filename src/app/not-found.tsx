@@ -1,10 +1,14 @@
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { PROFILE } from "@/constants/profile";
 import { Navbar } from "@/components/navigation/Navbar";
 import { EditorialText } from "@/components/ui/EditorialText";
-import { GradientWaves } from "@/components/ui/GradientWaves";
+
+const GradientWaves = dynamic(() =>
+  import("@/components/ui/GradientWaves").then((m) => m.GradientWaves),
+);
 
 export default function NotFound() {
   return (
