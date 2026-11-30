@@ -175,19 +175,104 @@ export function ContributionGraph({
     const grid = gridRef.current;
     if (!section || !grid) return;
 
-    // Build O(1) coordinate lookup once for zero-lag proximity ripple
+    // Build O(1) coordinate lookup once for zero-lag proximity ripple & organic ambient pulses
     const lookup = new Map<string, HTMLElement>();
+    const allCoords: [number, number][] = [];
+    const activeCoords: [number, number][] = [];
     grid.querySelectorAll<HTMLElement>("[data-coord]").forEach((el) => {
-      if (el.dataset.coord) lookup.set(el.dataset.coord, el);
+      const coord = el.dataset.coord;
+      if (!coord) return;
+      lookup.set(coord, el);
+      const [w, d] = coord.split(",").map(Number);
+      if (Number.isFinite(w) && Number.isFinite(d)) {
+        allCoords.push([w, d]);
+        if (el.dataset.active === "true") activeCoords.push([w, d]);
+      }
     });
     cellIndexRef.current = lookup;
+
+    const reduceMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    let isVisible = false;
+    let ambientStarted = false;
+    const timers = new Set<number>();
+
+    const later = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    };
+
+    const pulseCell = (w: number, d: number, tier: "0" | "1", holdMs: number) => {
+      const el = lookup.get(`${w},${d}`);
+      if (!el || el.dataset.near) return;
+      el.dataset.pulse = tier;
+      later(() => {
+        if (el.dataset.pulse === tier) delete el.dataset.pulse;
+      }, holdMs);
+    };
+
+    const triggerOrganicBeat = () => {
+      if (reduceMotion || !isVisible || document.hidden || visibleRef.current) {
+        return;
+      }
+      if (allCoords.length === 0) return;
+
+      const roll = Math.random();
+      if (roll < 0.45) {
+        // 1) Raindrop micro-ripple (hits empty OR green cells)
+        const [w, d] = allCoords[Math.floor(Math.random() * allCoords.length)];
+        pulseCell(w, d, "0", 300);
+        later(() => {
+          pulseCell(w - 1, d, "1", 260);
+          pulseCell(w + 1, d, "1", 260);
+          pulseCell(w, d - 1, "1", 260);
+          pulseCell(w, d + 1, "1", 260);
+        }, 55);
+      } else if (roll < 0.8 && activeCoords.length > 0) {
+        // 2) Constellation sparks across 2-3 scattered commits + 1 empty cell
+        const count = 2 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < count; i++) {
+          const pool = i === count - 1 && Math.random() < 0.5 ? allCoords : activeCoords;
+          const [w, d] = pool[Math.floor(Math.random() * pool.length)];
+          later(() => pulseCell(w, d, "0", 280), i * 65);
+        }
+      } else {
+        // 3) Fast circuit trace (4-6 adjacent cells across empty & green)
+        const [w, d] = allCoords[Math.floor(Math.random() * allCoords.length)];
+        const horizontal = Math.random() < 0.7;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const len = 4 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < len; i++) {
+          const cw = horizontal ? w + i * dir : w;
+          const cd = horizontal ? d : d + i * dir;
+          later(() => pulseCell(cw, cd, i === 0 ? "0" : "1", 240), i * 42);
+        }
+      }
+    };
+
+    const scheduleNextBeat = () => {
+      if (reduceMotion) return;
+      const delay = 380 + Math.floor(Math.random() * 440);
+      later(() => {
+        triggerOrganicBeat();
+        scheduleNextBeat();
+      }, delay);
+    };
 
     const observer = new IntersectionObserver(
       (entries) => {
         const isInView = entries.some((entry) => entry.isIntersecting);
+        isVisible = isInView;
         section.dataset.visible = isInView ? "true" : "false";
         if (isInView && section.dataset.in !== "true") {
           section.dataset.in = "true";
+        }
+        if (isInView && !ambientStarted && !reduceMotion) {
+          ambientStarted = true;
+          later(scheduleNextBeat, 1600);
         }
       },
       { threshold: 0.15 },
@@ -196,6 +281,8 @@ export function ContributionGraph({
     observer.observe(section);
     return () => {
       observer.disconnect();
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
       if (hoverRafRef.current) cancelAnimationFrame(hoverRafRef.current);
     };
   }, [contributions]);
@@ -442,7 +529,6 @@ export function ContributionGraph({
                           "--cell-fill": LEVEL_COLOR[day.level],
                           "--cell-glow": LEVEL_GLOW[day.level],
                           "--on-delay": `${igniteDelay}ms`,
-                          "--glow-delay": `${2450 + (activeIdx % 14) * 157}ms`,
                         }
                         : {
                           "--cell-glow": LEVEL_GLOW[0],

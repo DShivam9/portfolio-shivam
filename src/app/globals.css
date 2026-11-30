@@ -290,17 +290,6 @@ html[data-theme-transition="active"]::view-transition-new(root) {
   }
 }
 
-@keyframes ghCellGlow {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
 @keyframes heartPulse {
   0%,
   75%,
@@ -339,7 +328,7 @@ html[data-theme-transition="active"]::view-transition-new(root) {
 .gh-cell {
   position: relative;
   background-color: var(--gh-0);
-  transition: transform 180ms var(--ease-out), opacity 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 240ms ease, opacity 180ms ease;
 }
 
 .gh-cell[data-active="true"]::before {
@@ -349,7 +338,8 @@ html[data-theme-transition="active"]::view-transition-new(root) {
   border-radius: inherit;
   background-color: var(--cell-fill);
   pointer-events: none;
-  transition: filter 180ms ease;
+  opacity: 0.88;
+  transition: opacity 200ms ease;
 }
 
 .gh-section:not([data-in="true"]) .gh-cell[data-active="true"]::before {
@@ -357,14 +347,31 @@ html[data-theme-transition="active"]::view-transition-new(root) {
 }
 
 .gh-section[data-in="true"] .gh-cell[data-active="true"]::before {
-  animation:
-    ghCellIgnite 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--on-delay, 720ms) backwards,
-    ghCellGlow 2.2s ease-in-out var(--glow-delay, 2450ms) infinite;
+  animation: ghCellIgnite 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--on-delay, 720ms) backwards;
 }
 
-/* Pause infinite GitHub cell glow when off-screen so 0 GPU work runs while scrolled away */
-.gh-section[data-visible="false"] .gh-cell[data-active="true"]::before {
-  animation-play-state: paused;
+/* Organic living-matrix micro-pulses (touches both empty and active cells, GPU transform + opacity/bg only) */
+.gh-cell[data-pulse="0"] {
+  z-index: 12;
+  transform: scale(1.2);
+}
+
+.gh-cell[data-pulse="1"] {
+  z-index: 6;
+  transform: scale(1.08);
+}
+
+.gh-cell[data-active="true"][data-pulse="0"]::before,
+.gh-cell[data-active="true"][data-pulse="1"]::before {
+  opacity: 1;
+}
+
+.gh-cell:not([data-active="true"])[data-pulse="0"] {
+  background-color: color-mix(in srgb, var(--text) 20%, var(--gh-0));
+}
+
+.gh-cell:not([data-active="true"])[data-pulse="1"] {
+  background-color: color-mix(in srgb, var(--text) 10%, var(--gh-0));
 }
 
 @media (hover: hover) and (pointer: fine) {

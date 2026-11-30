@@ -1,12 +1,12 @@
 # Hey, I'm Shivam Diwan
 
-Welcome to the source code for my personal portfolio. I built this to be a fun, tactile space on the web with smooth animations, a working music jukebox with synced lyrics, live GitHub activity, and custom WebGL2 shaders.
+This is my little corner of the internet. Go poke around, hover on things, press `⌘K`, hit play on a track, and see what moves.
 
 [![Visit Live Site](https://img.shields.io/badge/Visit_Live_Site-portfolioshivam--drab.vercel.app-000000?style=flat-square&logo=vercel&logoColor=white)](https://portfolioshivam-drab.vercel.app/)
 
-> If you enjoy exploring the site, feel free to hit the **heart button** in the top navbar and leave a like. It genuinely makes my day!
+> Loved exploring the site? Tap the **heart** in the top bar and leave a like. It genuinely makes my day!
 
-## Built With
+## Stack
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
